@@ -245,17 +245,16 @@ class XiaomiPurifierCard extends HTMLElement {
     this.pending = new Set();
     this.editingLevel = false;
 
-    this.tile.addEventListener("click", () => {
-      this.error.hidden = true;
-      this.dialog.showModal();
-    });
-    get(this.root, ".close").addEventListener("click", () => this.dialog.close());
+    this.tile.addEventListener("click", () => this.openPopup());
+    get(this.root, ".close").addEventListener("click", () => this.closePopup());
     this.dialog.addEventListener("click", (event) => {
       if (event.target !== this.dialog) return;
       const { left, right, top, bottom } = this.dialog.getBoundingClientRect();
-      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) this.dialog.close();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) this.closePopup();
     });
     this.dialog.addEventListener("close", () => {
+      if (this.dialog.open) return;
+      this.popupListeners?.abort();
       this.editingLevel = false;
       this.render();
     });
@@ -291,6 +290,34 @@ class XiaomiPurifierCard extends HTMLElement {
     });
   }
 
+  openPopup() {
+    if (this.dialog.open) return;
+    this.error.hidden = true;
+    this.popupListeners?.abort();
+    this.dialog.showModal();
+
+    // Home Assistant can keep a dashboard mounted after navigating to another view.
+    const listeners = new AbortController();
+    this.popupListeners = listeners;
+    const options = { signal: listeners.signal };
+    const close = () => this.closePopup();
+    window.addEventListener("popstate", close, options);
+    window.addEventListener("pagehide", close, options);
+    const openedAt = window.location.href;
+    window.addEventListener("location-changed", () => {
+      if (window.location.href !== openedAt) close();
+    }, options);
+  }
+
+  closePopup() {
+    this.popupListeners?.abort();
+    if (this.dialog.open) this.dialog.close();
+  }
+
+  disconnectedCallback() {
+    this.closePopup();
+  }
+
   setConfig(config) {
     this.sourceConfig = config;
     this.deviceRegistry = null;
@@ -312,7 +339,7 @@ class XiaomiPurifierCard extends HTMLElement {
     this.setupStatus.textContent = message;
     this.setupStatus.hidden = !message;
     this.tile.hidden = Boolean(message);
-    if (message && this.dialog.open) this.dialog.close();
+    if (message) this.closePopup();
   }
 
   async resolveDevice() {
