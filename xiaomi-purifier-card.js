@@ -223,9 +223,12 @@ template.innerHTML = `
 `;
 
 const get = (root, selector) => root.querySelector(selector);
+const CARD_TYPE = "xiaomi-home-purifier-card";
+const EDITOR_TYPE = `${CARD_TYPE}-editor`;
+const POPUP_HISTORY_KEY = "xiaomiHomePurifierPopup";
 
 class XiaomiPurifierCard extends HTMLElement {
-  static getConfigElement() { return document.createElement("xiaomi-purifier-card-editor"); }
+  static getConfigElement() { return document.createElement(EDITOR_TYPE); }
   static getStubConfig() { return {}; }
 
   constructor() {
@@ -252,9 +255,12 @@ class XiaomiPurifierCard extends HTMLElement {
       const { left, right, top, bottom } = this.dialog.getBoundingClientRect();
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) this.closePopup();
     });
+    this.dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      this.closePopup();
+    });
     this.dialog.addEventListener("close", () => {
       if (this.dialog.open) return;
-      this.popupListeners?.abort();
       this.editingLevel = false;
       this.render();
     });
@@ -291,26 +297,53 @@ class XiaomiPurifierCard extends HTMLElement {
   }
 
   openPopup() {
-    if (this.dialog.open) return;
+    if (this.dialog.open || this.popup) return;
     this.error.hidden = true;
-    this.popupListeners?.abort();
     this.dialog.showModal();
 
-    // Home Assistant can keep a dashboard mounted after navigating to another view.
     const listeners = new AbortController();
-    this.popupListeners = listeners;
+    const url = window.location.href;
+    const state = window.history.state;
+    // Reuse a popup entry if Forward brought us back to it.
+    const marker = state?.[POPUP_HISTORY_KEY] ?? Math.random().toString(36);
+    this.popup = { listeners, url, marker, closing: false };
+    if (!state?.[POPUP_HISTORY_KEY]) {
+      try {
+        window.history.pushState({ ...state, [POPUP_HISTORY_KEY]: marker }, "");
+      } catch {
+        this.popup.marker = null;
+      }
+    }
+
     const options = { signal: listeners.signal };
-    const close = () => this.closePopup();
-    window.addEventListener("popstate", close, options);
-    window.addEventListener("pagehide", close, options);
-    const openedAt = window.location.href;
+    window.addEventListener("popstate", () => {
+      if (!this.isPopupHistoryEntry()) this.dismissPopup();
+    }, options);
+    window.addEventListener("pagehide", () => this.dismissPopup(), options);
     window.addEventListener("location-changed", () => {
-      if (window.location.href !== openedAt) close();
+      if (window.location.href !== url) this.dismissPopup();
     }, options);
   }
 
+  isPopupHistoryEntry() {
+    return this.popup?.marker != null &&
+      window.location.href === this.popup.url &&
+      window.history.state?.[POPUP_HISTORY_KEY] === this.popup.marker;
+  }
+
   closePopup() {
-    this.popupListeners?.abort();
+    if (this.popup?.closing) return;
+    if (this.isPopupHistoryEntry()) {
+      this.popup.closing = true;
+      window.history.back();
+      return;
+    }
+    this.dismissPopup();
+  }
+
+  dismissPopup() {
+    this.popup?.listeners.abort();
+    this.popup = null;
     if (this.dialog.open) this.dialog.close();
   }
 
@@ -427,6 +460,14 @@ class XiaomiPurifierCard extends HTMLElement {
         const params = new URLSearchParams({ entity_id: this.config.entities[key], back: "1" });
         link.href = `/history?${params}`;
         link.title = `Verlauf anzeigen: ${METRICS[key]}`;
+        link.addEventListener("click", (event) => {
+          if (event.defaultPrevented || event.button !== 0 ||
+              event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+              !this.isPopupHistoryEntry()) return;
+          event.preventDefault();
+          // Use the popup entry for the destination so Back returns to the dashboard.
+          window.location.replace(link.href);
+        });
         const icon = document.createElement("ha-icon");
         icon.setAttribute("icon", "mdi:chart-line");
         icon.setAttribute("aria-hidden", "true");
@@ -636,12 +677,12 @@ class XiaomiPurifierCardEditor extends HTMLElement {
   }
 }
 
-if (!customElements.get("xiaomi-purifier-card-editor")) customElements.define("xiaomi-purifier-card-editor", XiaomiPurifierCardEditor);
-if (!customElements.get("xiaomi-purifier-card")) customElements.define("xiaomi-purifier-card", XiaomiPurifierCard);
+if (!customElements.get(EDITOR_TYPE)) customElements.define(EDITOR_TYPE, XiaomiPurifierCardEditor);
+if (!customElements.get(CARD_TYPE)) customElements.define(CARD_TYPE, XiaomiPurifierCard);
 window.customCards ??= [];
-if (!window.customCards.some((card) => card.type === "xiaomi-purifier-card")) {
+if (!window.customCards.some((card) => card.type === CARD_TYPE)) {
   window.customCards.push({
-    type: "xiaomi-purifier-card", name: "Xiaomi Luftreiniger",
+    type: CARD_TYPE, name: "Xiaomi Luftreiniger",
     description: "Xiaomi-Home-Gerät auswählen und Lüfter, Messwerte und Filter im Dashboard sehen.",
   });
 }

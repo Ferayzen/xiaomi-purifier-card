@@ -2,6 +2,8 @@
 
 Eine kompakte Dashboard-Karte für Xiaomi-Luftreiniger, die über Xiaomi Home eingebunden sind. Antippen öffnet die Steuerung und die Messwerte in einem Dialog.
 
+Die Zurück-Navigation schließt zuerst den geöffneten Dialog. Beim nächsten Zurück gelangst du zur vorherigen Seite.
+
 Ein Klick auf einen Wert in der Detailansicht öffnet die Home-Assistant-Seite **Verlauf** mit der zugehörigen Entität vorausgewählt.
 
 ![Kompakte Kachel und Detailansicht mit Beispieldaten](docs/preview.svg)
@@ -10,12 +12,14 @@ Ein Klick auf einen Wert in der Detailansicht öffnet die Home-Assistant-Seite *
 
 ### Mit HACS
 
-1. In HACS das Menü **⋮ → Benutzerdefinierte Repositorys** öffnen.
-2. Die GitHub-Adresse dieses Repositorys eintragen und als Typ **Dashboard** wählen.
-3. **Xiaomi Luftreiniger** in HACS öffnen und herunterladen. Anschließend das Dashboard neu laden.
-4. Im Dashboard **Bearbeiten → Karte hinzufügen → Nach Karte → Xiaomi Luftreiniger** wählen und das Gerät auswählen.
+1. In HACS nach **Xiaomi Luftreiniger** suchen und die Karte herunterladen. Anschließend das Dashboard neu laden.
+2. Im Dashboard **Bearbeiten → Karte hinzufügen → Nach Karte → Xiaomi Luftreiniger** wählen und das Gerät auswählen.
 
 Die Luftreiniger müssen bereits über die [Xiaomi-Home-Integration](https://github.com/XiaoMi/ha_xiaomi_home) eingerichtet sein.
+
+### Bestehende Karten aktualisieren
+
+Öffne in Home Assistant die YAML-Konfiguration deiner **Xiaomi Luftreiniger**-Karten und ändere `type: custom:xiaomi-purifier-card` zu `type: custom:xiaomi-home-purifier-card`. Speichere das Dashboard und lade es neu. Der neue Typ vermeidet die Namenskollision mit [nemke/xiaomi-purifier-card](https://github.com/nemke/xiaomi-purifier-card). Der Dateiname und die Ressourcen-URL bleiben gleich.
 
 ### Manuell
 
@@ -26,7 +30,7 @@ Die Luftreiniger müssen bereits über die [Xiaomi-Home-Integration](https://git
 Die Geräteauswahl unterstützt `zhimi.airp.mb5` und `xiaomi.airp.mb6` aus der Xiaomi-Home-Integration. Die Karte ermittelt die aktiven Entitäten über das Home-Assistant-Geräteregister. In YAML genügt dieselbe Geräte-ID:
 
 ```yaml
-type: custom:xiaomi-purifier-card
+type: custom:xiaomi-home-purifier-card
 device: DEINE_HOME_ASSISTANT_GERAETE_ID
 name: Luftreiniger EG  # optional
 ```
@@ -36,7 +40,7 @@ name: Luftreiniger EG  # optional
 Bestehende Karten mit einer expliziten Entitätsliste funktionieren weiterhin. Dieses Format ist auch für manuelle Zuordnungen verfügbar.
 
 ```yaml
-type: custom:xiaomi-purifier-card
+type: custom:xiaomi-home-purifier-card
 name: Luftreiniger EG
 entity: fan.beispiel_luftreiniger
 modes:
